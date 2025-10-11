@@ -7,7 +7,7 @@ const os = require('os');
 require('dotenv').config();
 
 const app = express();
-app.use(cors()); // allow all origins for dev
+app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT;
@@ -41,7 +41,23 @@ const server = app.listen(PORT, () => {
 
 //map of users/"rooms"
 const userGroups = new Map()
-// Attach WebSocket server
+
+// function to send groupsize to group
+function groupSize(user) {
+    const group = userGroups.get(user)
+    if (!group) return
+    const message = JSON.stringify({
+        type: 'groupSize',
+        size: group.size
+    })
+    for (const ws of group) {
+        if (ws.readyState === ws.OPEN) {
+            ws.send(message);
+        }
+    }
+}
+
+// Attach WebSocket server to port
 const wss = new WebSocket.Server({ server });
 
 wss.on('connection', (ws, req) => {
@@ -58,23 +74,26 @@ wss.on('connection', (ws, req) => {
     ws.send(JSON.stringify({ status: 1, msg: 'ERROR: Invalid token.' }));
     return ws.close();
   }
-  //extract username for group
+  // username for group
   const user = decoded.username
   
   if (!userGroups.has(user)) {
     userGroups.set(user, new Set())
   }
   userGroups.get(user).add(ws)
-
   console.log(user +" connected")
+
+  groupSize(user); //update client on connected users
 
   ws.on('message', (message) => {
     console.log('Received message:', message.toString());
 
+    //Makes sure messages are sent only to same user
     const group = userGroups.get(user)
     for (const client of group) {
         if (client.readyState === WebSocket.OPEN) {
             client.send(JSON.stringify({
+            type: 'message',
             status: 0,
             msg: String(message)
             }));
@@ -88,6 +107,7 @@ wss.on('connection', (ws, req) => {
         const group = userGroups.get(user)
         if (group) {
             group.delete(ws)
+            groupSize(user)
             if (group.size === 0) {
                 userGroups.delete(user)
             }
