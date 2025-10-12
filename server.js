@@ -10,7 +10,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 5000;
 
 // HTTP endpoint to verify token
 app.get('/verify-token', (req, res) => {
@@ -36,7 +36,7 @@ app.get('/create-connection', (req, res) => {
 
 // Create HTTP server for both Express and WebSocket
 const server = app.listen(PORT, () => {
-  console.log(`HTTP & WS server running on http://localhost:${PORT}`);
+  console.log(`HTTP & WS server running on port ${PORT}`);
 });
 
 //map of users/"rooms"
@@ -86,7 +86,7 @@ wss.on('connection', (ws, req) => {
   groupSize(user); //update client on connected users
 
   ws.on('message', (message) => {
-    console.log('Received message:', message.toString());
+    //console.log('Received message:', message.toString());
 
     //Makes sure messages are sent only to same user
     const group = userGroups.get(user)
